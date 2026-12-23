@@ -86,8 +86,29 @@
   let view = "week"; // "week" | "month"
   let dayWidth = 40;
   let showFinished = localStorage.getItem('showFinished') !== 'false';
+  let showHeld = localStorage.getItem('showHeld') !== 'false';
   let navSidebarHidden = localStorage.getItem('navSidebarHidden') === 'true';
   let modalSource = null; // 'notification' | 'sidebar' | 'new' | null
+
+  // Urutan tampilan: tugas open aktif paling atas, lalu yang di-hold,
+  // lalu tugas selesai (100%). Di dalam tiap grup tetap urut tanggal mulai ASC.
+  function sortRank(t){
+    if (t.progress === 100) return 2;
+    if (t.held === true) return 1;
+    return 0;
+  }
+  function sortTasks(){
+    tasks.sort((a, b) => sortRank(a) - sortRank(b) || a.start - b.start);
+  }
+
+  // Tugas yang ditampilkan di timeline & sidebar, mengikuti toggle
+  // Show/Hide Finished dan Show/Hide Hold.
+  function getVisibleTasks(){
+    return tasks.filter(t =>
+      (showFinished || t.progress < 100) &&
+      (showHeld || t.held !== true)
+    );
+  }
 
   const els = {
     title: document.getElementById('project-title'),
@@ -236,7 +257,7 @@
         todos: (t.todos||[]).map(td => ({ ...td, due: td.due ? parseDate(td.due) : null })),
         evidences: t.evidences || [],
       }));
-      tasks.sort((a, b) => a.start - b.start);
+      sortTasks();
       nextId = data.nextId;
       nextTodoId = data.nextTodoId;
       lastUpdated = data.metadata?.updatedAt || null;
@@ -433,6 +454,11 @@
         `<input type="checkbox" id="toggle-finished" ${showFinished ? 'checked' : ''}>` +
         `<span class="toggle-slider"></span>` +
       `</label>` +
+      `<label class="legend-toggle legend-toggle--hold">` +
+        `<span>Show/Hide Hold</span>` +
+        `<input type="checkbox" id="toggle-held" ${showHeld ? 'checked' : ''}>` +
+        `<span class="toggle-slider"></span>` +
+      `</label>` +
       `<button type="button" class="holiday-btn" id="holiday-manage-btn" title="Kelola Hari Libur">` +
         `Add Holiday` +
       `</button>` +
@@ -509,7 +535,7 @@
 
   /* ---------------- Render rows / bars ---------------- */
   function renderRows(range){
-    const visibleTasks = showFinished ? tasks : tasks.filter(t => t.progress < 100);
+    const visibleTasks = getVisibleTasks();
     const totalDays = dayDiff(range.start, range.end)+1;
     els.rows.innerHTML = '';
     els.rows.style.width = (totalDays*dayWidth)+'px';
@@ -657,9 +683,14 @@
 
   /* ---------------- Sidebar ---------------- */
   function renderSidebar(){
-    const visibleTasks = showFinished ? tasks : tasks.filter(t => t.progress < 100);
+    const visibleTasks = getVisibleTasks();
     if(visibleTasks.length===0){
-      els.sidebarList.innerHTML = `<div class="sidebar-empty">${tasks.length===0 ? 'Belum ada tugas. Tambahkan tugas pertama untuk mulai membangun lini waktu.' : 'Semua tugas sudah selesai.'}</div>`;
+      const emptyMsg = tasks.length===0
+        ? 'Belum ada tugas. Tambahkan tugas pertama untuk mulai membangun lini waktu.'
+        : (!showHeld && tasks.some(t => t.held === true))
+          ? 'Tugas yang di-hold sedang disembunyikan.'
+          : 'Semua tugas sudah selesai.';
+      els.sidebarList.innerHTML = `<div class="sidebar-empty">${emptyMsg}</div>`;
       return;
     }
     els.sidebarList.innerHTML = '';
@@ -760,6 +791,7 @@
 
   /* ---------------- Master render ---------------- */
   function renderAll(scrollToToday){
+    sortTasks();
     const range = computeRange();
     renderRuler(range);
     renderRows(range);
@@ -940,6 +972,7 @@
         localStorage.removeItem('currentView');
         localStorage.removeItem('navSidebarHidden');
         localStorage.removeItem('showFinished');
+        localStorage.removeItem('showHeld');
         sessionStorage.clear();
       }catch(_){}
       window.location.replace('/login.html?logout=1');
@@ -1087,6 +1120,11 @@
     if(e.target.id === 'toggle-finished'){
       showFinished = e.target.checked;
       localStorage.setItem('showFinished', showFinished);
+      renderAll(false);
+    }
+    if(e.target.id === 'toggle-held'){
+      showHeld = e.target.checked;
+      localStorage.setItem('showHeld', showHeld);
       renderAll(false);
     }
   });
@@ -2695,7 +2733,7 @@
         });
       } catch(e){ console.error('Failed to create task:', e); return; }
     }
-    tasks.sort((a, b) => a.start - b.start);
+    sortTasks();
     closeModal();
     renderAll(false);
   });

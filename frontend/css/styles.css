@@ -736,6 +736,7 @@ body{
 .legend-toggle input:checked + .toggle-slider::after{
   transform:translateX(18px);
 }
+.legend-toggle--hold{ margin-left:8px; }
 
 /* ---------- Page Header (placeholder) ---------- */
 .page-header{
