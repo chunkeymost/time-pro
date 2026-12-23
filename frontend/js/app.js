@@ -943,12 +943,39 @@
           ${isDone ? '<span class="done-flag">🏁</span>' : ''}
           ${isOverdue ? '<span class="overdue-flag"><i class="bi bi-bell-fill"></i></span>' : ''}
           ${isHeld ? '<span class="held-flag"><i class="bi bi-pause-circle-fill"></i></span>' : ''}
+          <button type="button" class="sidebar-dup-btn" title="Duplikat tugas" aria-label="Duplikat tugas">
+            <i class="bi bi-files"></i>
+          </button>
         </div>
         <span class="meta"><span class="tag-dot ${(CATS[t.cat] ?? CATS.lainnya).cls}"></span>${(CATS[t.cat] ?? CATS.lainnya).label} · ${t.progress}% · ${countWeekdays(t.start,t.end)} Hari Pengerjaan</span>
       `;
       row.addEventListener('click', ()=> openModal(t));
+      row.querySelector('.sidebar-dup-btn')?.addEventListener('click', (e)=>{
+        e.stopPropagation();
+        duplicateTask(t);
+      });
       els.sidebarList.appendChild(row);
     });
+  }
+
+  async function duplicateTask(task){
+    try {
+      const result = await api.post('/api/tasks/' + task.id + '/duplicate');
+      const t = result.task;
+      tasks.push({
+        ...t,
+        start: parseDate(t.start),
+        end: parseDate(t.end),
+        todos: (t.todos || []).map(td => ({ ...td, due: td.due ? parseDate(td.due) : null })),
+        evidences: t.evidences || [],
+      });
+      sortTasks();
+      renderAll(false);
+      showToast('Tugas diduplikat: ' + t.name, 'success');
+    } catch(e){
+      console.error('Duplicate task failed:', e);
+      showToast('Gagal menduplikat tugas', 'error');
+    }
   }
 
   function escapeHtml(s){

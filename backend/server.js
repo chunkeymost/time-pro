@@ -257,6 +257,34 @@ app.post('/api/tasks', async (req, res) => {
   }
 });
 
+app.post('/api/tasks/:id/duplicate', async (req, res) => {
+  try {
+    const id = parseInt(req.params.id, 10);
+    const source = await storage.getById(id);
+    if (!source) return res.status(404).json({ error: 'Task not found' });
+
+    const copy = await storage.create({
+      name: (source.name || '') + ' (Copy)',
+      start: source.start,
+      end: source.end,
+      cat: source.cat,
+      assignee: source.assignee,
+      progress: source.progress,
+      notes: source.notes,
+    });
+
+    for (const todo of (source.todos || [])) {
+      await storage.addTodo(copy.id, { text: todo.text, done: todo.done, due: todo.due });
+    }
+    if (source.held) await storage.toggleHold(copy.id);
+    await storage.addTaskLog(copy.id, 'Tugas diduplikat dari #' + source.id);
+
+    res.status(201).json({ task: await storage.getById(copy.id) });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
 app.put('/api/tasks/:id', async (req, res) => {
   try {
     const id = parseInt(req.params.id, 10);
