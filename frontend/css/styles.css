@@ -46,6 +46,10 @@
   --cut-on-solid:#FFFFFF;
   --sky:#38BDF8;
 
+  /* Warna chart Status Sub Task */
+  --chart-open:#F97316;   /* orange */
+  --chart-hold:#CA8A04;   /* kuning gelap */
+
   --ring:rgba(13,148,136,.45);
   --toast-ink:#FFFFFF;
   --selection-bg:#CCFBF1;
@@ -100,6 +104,10 @@
   --cut-line:#FB7185;
   --cut-on-solid:#2A0710;
   --sky:#38BDF8;
+
+  /* Warna chart Status Sub Task */
+  --chart-open:#FB923C;   /* orange */
+  --chart-hold:#EAB308;   /* kuning gelap, lebih terang untuk tema gelap */
 
   --ring:rgba(45,212,191,.55);
   --toast-ink:#04141C;

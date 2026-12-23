@@ -454,8 +454,8 @@
 
   // Hitungan sub task per tanggal pada rentang terpilih,
   // dikelompokkan: Hold (tugas induk di-hold, semua sub task-nya ikut),
-  // Finish (selesai), Overdue (due date sudah lewat & belum selesai),
-  // Open (due hari ini/akan datang atau tanpa due date).
+  // Finish (selesai), Overdue (tenggat terakhir sudah lewat & belum selesai),
+  // Open (belum selesai & belum lewat tenggat, di tanggal due date-nya).
   function renderSubtaskStatusChart(){
     const canvas = els.subtaskStatusChart;
     const emptyEl = els.subtaskStatusEmpty;
@@ -485,20 +485,42 @@
         const due = todo.due
           ? (todo.due instanceof Date ? todo.due : parseDate(todo.due))
           : null;
+        const taskEnd = task.end
+          ? (task.end instanceof Date ? task.end : parseDate(task.end))
+          : null;
+        // Tenggat efektif: yang paling akhir dari due sub task dan end task induk.
+        const deadline = due && taskEnd
+          ? (due > taskEnd ? due : taskEnd)
+          : (due || taskEnd);
+
+        let key;
+        if(task.held === true) key = 'hold';
+        else if(todo.done) key = 'finish';
+        else if(deadline && deadline < anchor) key = 'overdue';
+        else key = 'open';
+
+        // Tentukan bar tanggal.
         let idx;
-        if(due){
+        if(key === 'overdue'){
+          // Overdue selalu di masa lalu: taruh di tanggal deadline, lalu clamp
+          // ke rentang agar yang lebih lama dari awal rentang tetap terlihat.
+          idx = indexByKey.get(fmt(deadline));
+          if(idx === undefined) idx = deadline < days[0] ? 0 : days.length - 1;
+        } else if(key === 'open'){
+          // Open tetap di tanggal due date aslinya, termasuk tanggal yang sudah lewat.
+          if(due){
+            idx = indexByKey.get(fmt(due));
+            if(idx === undefined) return; // di luar rentang tanggal chart
+          } else {
+            idx = todayIdx !== undefined ? todayIdx : days.length - 1;
+          }
+        } else if(due){
           idx = indexByKey.get(fmt(due));
           if(idx === undefined) return; // di luar rentang tanggal chart
         } else {
           // tanpa due date -> hari ini (atau ujung rentang bila hari ini di luar rentang)
           idx = todayIdx !== undefined ? todayIdx : days.length - 1;
         }
-
-        let key;
-        if(task.held === true) key = 'hold';
-        else if(todo.done) key = 'finish';
-        else if(due && due < anchor) key = 'overdue';
-        else key = 'open';
         counts[key][idx]++;
       });
     });
@@ -518,10 +540,10 @@
     const rootStyle = getComputedStyle(document.documentElement);
     const cssVar = (name, fallback) => rootStyle.getPropertyValue(name).trim() || fallback;
     const colors = {
-      open:    cssVar('--status-progress', '#2F6BA3'),
+      open:    cssVar('--chart-open', '#F97316'),
       overdue: cssVar('--status-risk', '#B5482F'),
       finish:  cssVar('--status-done', '#3F8F63'),
-      hold:    cssVar('--purple', '#7C3AED'),
+      hold:    cssVar('--chart-hold', '#CA8A04'),
     };
     const axisColor = cssVar('--ink-faint', '#8B9CB3');
 
