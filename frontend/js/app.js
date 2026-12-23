@@ -115,6 +115,10 @@
     range: document.getElementById('project-range'),
     legend: document.getElementById('legend'),
     overviewCards: document.getElementById('overview-cards'),
+    subtaskStatusChart: document.getElementById('subtask-status-chart'),
+    subtaskStatusEmpty: document.getElementById('subtask-status-empty'),
+    subtaskStatusStart: document.getElementById('status-chart-start'),
+    subtaskStatusEnd: document.getElementById('status-chart-end'),
     breadcrumbCard: document.getElementById('breadcrumb-card'),
     sidebarList: document.getElementById('sidebar-list'),
     ruler: document.getElementById('ruler'),
@@ -439,6 +443,217 @@
     `;
     const pulseActive = dailyTotal > 0 && dailyDone < dailyTotal;
     document.getElementById('card-daily-task')?.classList.toggle('pulse-active', pulseActive);
+    renderSubtaskStatusChart();
+  }
+
+  /* ---------------- Status Chart Sub Task (rentang tanggal bisa diubah) ---------------- */
+  let subtaskStatusChart = null;
+  // Rentang tanggal chart; default 30 hari ke belakang s/d hari ini.
+  let subtaskChartRange = { start: addDays(today(), -30), end: today() };
+  const SUBTASK_CHART_MAX_DAYS = 366;
+
+  // Hitungan sub task per tanggal pada rentang terpilih,
+  // dikelompokkan: Hold (tugas induk di-hold, semua sub task-nya ikut),
+  // Finish (selesai), Overdue (due date sudah lewat & belum selesai),
+  // Open (due hari ini/akan datang atau tanpa due date).
+  function renderSubtaskStatusChart(){
+    const canvas = els.subtaskStatusChart;
+    const emptyEl = els.subtaskStatusEmpty;
+    if(!canvas) return;
+
+    const anchor = today();
+    const days = [];
+    const span = dayDiff(subtaskChartRange.start, subtaskChartRange.end);
+    for(let i = 0; i <= span; i++) days.push(addDays(subtaskChartRange.start, i));
+
+    const multiYear = days[0].getFullYear() !== days[days.length - 1].getFullYear();
+    const labels = days.map(d => {
+      const day = `${String(d.getDate()).padStart(2,'0')} ${MONTHS_ID[d.getMonth()]}`;
+      return multiYear ? `${day} ${String(d.getFullYear()).slice(-2)}` : day;
+    });
+    const indexByKey = new Map(days.map((d, i) => [fmt(d), i]));
+    const todayIdx = indexByKey.get(fmt(anchor));
+    const counts = {
+      open:    new Array(days.length).fill(0),
+      overdue: new Array(days.length).fill(0),
+      finish:  new Array(days.length).fill(0),
+      hold:    new Array(days.length).fill(0),
+    };
+
+    tasks.forEach(task => {
+      (task.todos || []).forEach(todo => {
+        const due = todo.due
+          ? (todo.due instanceof Date ? todo.due : parseDate(todo.due))
+          : null;
+        let idx;
+        if(due){
+          idx = indexByKey.get(fmt(due));
+          if(idx === undefined) return; // di luar rentang tanggal chart
+        } else {
+          // tanpa due date -> hari ini (atau ujung rentang bila hari ini di luar rentang)
+          idx = todayIdx !== undefined ? todayIdx : days.length - 1;
+        }
+
+        let key;
+        if(task.held === true) key = 'hold';
+        else if(todo.done) key = 'finish';
+        else if(due && due < anchor) key = 'overdue';
+        else key = 'open';
+        counts[key][idx]++;
+      });
+    });
+
+    const total = Object.values(counts)
+      .reduce((sum, arr) => sum + arr.reduce((a, b) => a + b, 0), 0);
+
+    if(total === 0){
+      if(subtaskStatusChart){ subtaskStatusChart.destroy(); subtaskStatusChart = null; }
+      canvas.hidden = true;
+      if(emptyEl) emptyEl.hidden = false;
+      return;
+    }
+    canvas.hidden = false;
+    if(emptyEl) emptyEl.hidden = true;
+
+    const rootStyle = getComputedStyle(document.documentElement);
+    const cssVar = (name, fallback) => rootStyle.getPropertyValue(name).trim() || fallback;
+    const colors = {
+      open:    cssVar('--status-progress', '#2F6BA3'),
+      overdue: cssVar('--status-risk', '#B5482F'),
+      finish:  cssVar('--status-done', '#3F8F63'),
+      hold:    cssVar('--purple', '#7C3AED'),
+    };
+    const axisColor = cssVar('--ink-faint', '#8B9CB3');
+
+    if(subtaskStatusChart) subtaskStatusChart.destroy();
+
+    // Urutan dataset = urutan tumpukan dari bawah ke atas.
+    const datasets = [
+      { label: 'Finish',  data: counts.finish,  backgroundColor: colors.finish },
+      { label: 'Open',    data: counts.open,    backgroundColor: colors.open },
+      { label: 'Overdue', data: counts.overdue, backgroundColor: colors.overdue },
+      { label: 'Hold',    data: counts.hold,    backgroundColor: colors.hold },
+    ].map(ds => ({ ...ds, borderWidth: 0, borderRadius: 2, maxBarThickness: 22 }));
+
+    // Label total di atas tiap tumpukan bar.
+    const stackedTotalLabels = {
+      id: 'stackedTotalLabels',
+      afterDatasetsDraw(chart){
+        const { ctx } = chart;
+        const chartDatasets = chart.data.datasets;
+        const totals = chart.data.labels.map((_, i) =>
+          chartDatasets.reduce((sum, ds) => sum + (ds.data[i] || 0), 0)
+        );
+        ctx.save();
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'bottom';
+        ctx.font = 'bold 9px Inter, sans-serif';
+        ctx.fillStyle = cssVar('--ink', '#1A1F2E');
+        totals.forEach((total, i) => {
+          if(!total) return;
+          let topY = Infinity;
+          let barX = null;
+          chartDatasets.forEach((_, di) => {
+            const el = chart.getDatasetMeta(di).data[i];
+            if(!el) return;
+            topY = Math.min(topY, el.y);
+            barX = el.x;
+          });
+          if(barX === null || topY === Infinity) return;
+          const labelY = Math.max(topY - 3, chart.chartArea.top + 9);
+          ctx.fillText(String(total), barX, labelY);
+        });
+        ctx.restore();
+      }
+    };
+
+    subtaskStatusChart = new Chart(canvas.getContext('2d'), {
+      type: 'bar',
+      data: { labels, datasets },
+      plugins: [stackedTotalLabels],
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        interaction: { mode: 'index', intersect: false },
+        scales: {
+          x: {
+            stacked: true,
+            grid: { display: false },
+            ticks: {
+              // Rentang panjang: biarkan Chart.js menyaring label agar tidak sesak.
+              autoSkip: days.length > 90,
+              maxTicksLimit: days.length > 90 ? 31 : undefined,
+              minRotation: 90,
+              maxRotation: 90,
+              color: axisColor,
+              font: { size: 9 },
+            },
+          },
+          y: {
+            stacked: true,
+            beginAtZero: true,
+            // Sisakan 5 satuan ruang di atas tumpukan tertinggi agar label total
+            // tidak terpaksa masuk ke dalam bar.
+            grace: 5,
+            ticks: {
+              precision: 0,
+              color: axisColor,
+              font: { size: 10 },
+            },
+            grid: { color: cssVar('--paper-line', 'rgba(0,0,0,.08)') },
+          },
+        },
+        plugins: {
+          legend: {
+            position: 'bottom',
+            labels: {
+              usePointStyle: true,
+              boxWidth: 8,
+              // Jarak kanan tiap item legend (Chart.js: padding antar item)
+              padding: 10,
+              color: cssVar('--ink-soft', '#55627A'),
+              font: { size: 11 },
+            },
+          },
+          tooltip: {
+            callbacks: {
+              footer: items => {
+                const sum = items.reduce((acc, it) => acc + (it.raw || 0), 0);
+                return 'Total: ' + sum;
+              },
+            },
+          },
+        },
+      },
+    });
+  }
+
+  // Input rentang tanggal chart: default 30 hari ke belakang s/d hari ini.
+  function initSubtaskChartRange(){
+    const startEl = els.subtaskStatusStart;
+    const endEl = els.subtaskStatusEnd;
+    if(!startEl || !endEl) return;
+
+    const syncInputs = () => {
+      startEl.value = fmt(subtaskChartRange.start);
+      endEl.value = fmt(subtaskChartRange.end);
+    };
+
+    const onChange = () => {
+      let start = startEl.value ? parseDate(startEl.value) : null;
+      let end = endEl.value ? parseDate(endEl.value) : null;
+      if(!start || !end) return;
+      if(start > end) [start, end] = [end, start]; // tukar bila terbalik
+      // Batasi rentang agar chart tetap ringan.
+      if(dayDiff(start, end) > SUBTASK_CHART_MAX_DAYS) end = addDays(start, SUBTASK_CHART_MAX_DAYS);
+      subtaskChartRange = { start, end };
+      syncInputs();
+      renderSubtaskStatusChart();
+    };
+
+    syncInputs();
+    startEl.addEventListener('change', onChange);
+    endEl.addEventListener('change', onChange);
   }
 
   /* ---------------- Legend ---------------- */
@@ -5053,6 +5268,7 @@
   initMom();
   initUat();
   initUatProcess();
+  initSubtaskChartRange();
 
   /* ---------------- Init ---------------- */
   (async () => {

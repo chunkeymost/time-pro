@@ -184,6 +184,29 @@
   <div class="legend" id="legend"></div>
 
   <div class="scroll-area">
+  <section class="status-chart-card" id="status-chart-card" aria-label="Grafik status sub task">
+    <div class="status-chart-head">
+      <div>
+        <h2 class="status-chart-title">Status Sub Task</h2>
+        <p class="status-chart-sub">Open, Overdue, Finish, Hold · ubah rentang tanggal sesuai kebutuhan</p>
+      </div>
+      <div class="status-chart-range">
+        <label class="status-chart-range-field">
+          <span>Dari</span>
+          <input type="date" id="status-chart-start">
+        </label>
+        <label class="status-chart-range-field">
+          <span>Sampai</span>
+          <input type="date" id="status-chart-end">
+        </label>
+      </div>
+    </div>
+    <div class="status-chart-canvas">
+      <canvas id="subtask-status-chart"></canvas>
+    </div>
+    <div class="status-chart-empty" id="subtask-status-empty" hidden>Belum ada sub task pada rentang tanggal yang dipilih.</div>
+  </section>
+
   <div class="board" id="board">
     <aside class="sidebar">
       <div class="sidebar-head">Daftar Tugas</div>

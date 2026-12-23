@@ -310,6 +310,90 @@ body{
   margin-bottom:18px;
 }
 
+/* Sub task status chart (30 hari ke belakang & ke depan) */
+.status-chart-card{
+  /* Padding horizontal sudah dari .scroll-area; margin bawah mengimbangi
+     margin-top:-20px pada .board. */
+  margin:0 0 30px;
+  padding:16px 18px 10px;
+  background:var(--surface);
+  border:1px solid var(--paper-line-strong);
+  border-radius:14px;
+  box-shadow:var(--shadow);
+}
+.status-chart-head{
+  display:flex;
+  align-items:flex-start;
+  justify-content:space-between;
+  gap:12px;
+  margin-bottom:10px;
+}
+.status-chart-title{
+  margin:0;
+  font-size:14px;
+  font-weight:600;
+  letter-spacing:.02em;
+  color:var(--ink);
+}
+.status-chart-sub{
+  margin:2px 0 0;
+  font-size:11px;
+  color:var(--ink-faint);
+}
+.status-chart-range{
+  display:flex;
+  align-items:flex-end;
+  gap:10px;
+  flex-wrap:wrap;
+}
+.status-chart-range-field{
+  display:flex;
+  flex-direction:column;
+  gap:3px;
+  font-size:10px;
+  text-transform:uppercase;
+  letter-spacing:.06em;
+  color:var(--ink-faint);
+}
+.status-chart-range-field input[type="date"]{
+  font:inherit;
+  font-size:12px;
+  letter-spacing:normal;
+  text-transform:none;
+  color:var(--ink);
+  background:var(--surface);
+  border:1px solid var(--paper-line-strong);
+  border-radius:8px;
+  padding:5px 8px;
+}
+.status-chart-range-field input[type="date"]:focus{
+  outline:none;
+  border-color:var(--ink-soft);
+}
+.status-chart-canvas{
+  position:relative;
+  height:260px;
+}
+.status-chart-canvas canvas{
+  width:100% !important;
+  height:100% !important;
+}
+.status-chart-empty{
+  padding:28px 0;
+  text-align:center;
+  font-size:12px;
+  color:var(--ink-faint);
+}
+/* Chart ada di dalam .scroll-area, yang sudah hanya tampil di Proyek Management */
+@media (max-width:720px){
+  .status-chart-card{ padding:12px 12px 8px; }
+  .status-chart-canvas{ height:220px; }
+  .status-chart-head{ flex-wrap:wrap; }
+  .status-chart-range{ width:100%; }
+  .status-chart-range-field{ flex:1 1 140px; }
+  .status-chart-range-field input[type="date"]{ width:100%; }
+}
+
 /* ---------- Navbar ---------- */
 .app-navbar{
   display:flex;
@@ -1158,6 +1242,9 @@ body{
   align-items:center;
   z-index:2;
   border:1px solid rgba(0,0,0,.08);
+  /* Warna teks label menyesuaikan gelap/terangnya latar bar */
+  --bar-ink:#fff;
+  --bar-shadow:0 1px 2px rgba(0,0,0,.28);
 }
 .bar:active{ cursor:grabbing; }
 .bar .fill{
@@ -1171,8 +1258,8 @@ body{
   padding:0 10px;
   font-size:12px;
   font-weight:700;
-  color:#fff;
-  text-shadow:0 1px 2px rgba(0,0,0,.28);
+  color:var(--bar-ink);
+  text-shadow:var(--bar-shadow);
   white-space:nowrap;
   overflow:hidden;
   text-overflow:ellipsis;
@@ -1184,16 +1271,19 @@ body{
   padding-right:10px;
   font-family:'IBM Plex Mono', monospace;
   font-size:10.5px;
-  color:#fff;
-  text-shadow:0 1px 2px rgba(0,0,0,.28);
+  color:var(--bar-ink);
+  text-shadow:var(--bar-shadow);
   pointer-events:none;
 }
-.bar.cat-lainnya .label,
-.bar.cat-lainnya .pct,
-.bar.cat-operasional .label,
-.bar.cat-operasional .pct{
-  color:#0B2430;
-  text-shadow:none;
+.bar.cat-lainnya,
+.bar.cat-operasional{
+  --bar-ink:#0B2430;
+  --bar-shadow:none;
+}
+/* Di dark mode semua warna kategori jadi terang, jadi label pakai teks gelap */
+[data-theme="dark"] .bar{
+  --bar-ink:#0B2430;
+  --bar-shadow:none;
 }
 .handle{
   position:absolute;
